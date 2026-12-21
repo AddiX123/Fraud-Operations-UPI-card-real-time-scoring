@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+catboost_info/
+artifacts/*
+!artifacts/model.joblib
+!artifacts/warmup.joblib

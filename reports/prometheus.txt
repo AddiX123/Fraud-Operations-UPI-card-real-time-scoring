@@ -1,0 +1,121 @@
+# HELP python_gc_objects_collected_total Objects collected during gc
+# TYPE python_gc_objects_collected_total counter
+python_gc_objects_collected_total{generation="0"} 1920.0
+python_gc_objects_collected_total{generation="1"} 511.0
+python_gc_objects_collected_total{generation="2"} 16.0
+# HELP python_gc_objects_uncollectable_total Uncollectable objects found during GC
+# TYPE python_gc_objects_uncollectable_total counter
+python_gc_objects_uncollectable_total{generation="0"} 0.0
+python_gc_objects_uncollectable_total{generation="1"} 0.0
+python_gc_objects_uncollectable_total{generation="2"} 0.0
+# HELP python_gc_collections_total Number of times this generation was collected
+# TYPE python_gc_collections_total counter
+python_gc_collections_total{generation="0"} 779.0
+python_gc_collections_total{generation="1"} 70.0
+python_gc_collections_total{generation="2"} 5.0
+# HELP python_info Python platform information
+# TYPE python_info gauge
+python_info{implementation="CPython",major="3",minor="14",patchlevel="9",version="3.14.9"} 1.0
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 4.013797376e+09
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 8.37685248e+08
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79788343871e+09
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 150.24
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 8.0
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 4096.0
+# HELP fraud_engine_events_total Transactions scored
+# TYPE fraud_engine_events_total counter
+fraud_engine_events_total{channel="CARD"} 10128.0
+fraud_engine_events_total{channel="UPI"} 5681.0
+# HELP fraud_engine_events_created Transactions scored
+# TYPE fraud_engine_events_created gauge
+fraud_engine_events_created{channel="CARD"} 1.7978834796968617e+09
+fraud_engine_events_created{channel="UPI"} 1.7978834797777348e+09
+# HELP fraud_engine_alerts_total Alerts raised
+# TYPE fraud_engine_alerts_total counter
+fraud_engine_alerts_total{channel="CARD"} 88.0
+fraud_engine_alerts_total{channel="UPI"} 58.0
+# HELP fraud_engine_alerts_created Alerts raised
+# TYPE fraud_engine_alerts_created gauge
+fraud_engine_alerts_created{channel="CARD"} 1.7978834797864923e+09
+fraud_engine_alerts_created{channel="UPI"} 1.7978834797958715e+09
+# HELP fraud_engine_scoring_seconds Per-event feature/explanation latency (seconds)
+# TYPE fraud_engine_scoring_seconds histogram
+fraud_engine_scoring_seconds_bucket{le="0.0005"} 15646.0
+fraud_engine_scoring_seconds_bucket{le="0.001"} 15660.0
+fraud_engine_scoring_seconds_bucket{le="0.0025"} 15770.0
+fraud_engine_scoring_seconds_bucket{le="0.005"} 15796.0
+fraud_engine_scoring_seconds_bucket{le="0.01"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="0.025"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="0.05"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="0.1"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="0.25"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="0.5"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="1.0"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="2.5"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="5.0"} 15809.0
+fraud_engine_scoring_seconds_bucket{le="+Inf"} 15809.0
+fraud_engine_scoring_seconds_count 15809.0
+fraud_engine_scoring_seconds_sum 4.259293486864408
+# HELP fraud_engine_scoring_seconds_created Per-event feature/explanation latency (seconds)
+# TYPE fraud_engine_scoring_seconds_created gauge
+fraud_engine_scoring_seconds_created 1.7978834405165017e+09
+# HELP fraud_engine_batch_seconds Batch scoring latency (seconds)
+# TYPE fraud_engine_batch_seconds histogram
+fraud_engine_batch_seconds_bucket{le="0.001"} 0.0
+fraud_engine_batch_seconds_bucket{le="0.0025"} 1.0
+fraud_engine_batch_seconds_bucket{le="0.005"} 2.0
+fraud_engine_batch_seconds_bucket{le="0.01"} 2.0
+fraud_engine_batch_seconds_bucket{le="0.025"} 2.0
+fraud_engine_batch_seconds_bucket{le="0.05"} 7.0
+fraud_engine_batch_seconds_bucket{le="0.1"} 80.0
+fraud_engine_batch_seconds_bucket{le="0.25"} 81.0
+fraud_engine_batch_seconds_bucket{le="0.5"} 81.0
+fraud_engine_batch_seconds_bucket{le="1.0"} 81.0
+fraud_engine_batch_seconds_bucket{le="2.5"} 81.0
+fraud_engine_batch_seconds_bucket{le="5.0"} 81.0
+fraud_engine_batch_seconds_bucket{le="+Inf"} 81.0
+fraud_engine_batch_seconds_count 81.0
+fraud_engine_batch_seconds_sum 4.528884667998682
+# HELP fraud_engine_batch_seconds_created Batch scoring latency (seconds)
+# TYPE fraud_engine_batch_seconds_created gauge
+fraud_engine_batch_seconds_created 1.79788344051654e+09
+# HELP fraud_engine_risk_score Deployed risk score
+# TYPE fraud_engine_risk_score histogram
+fraud_engine_risk_score_bucket{le="0.0"} 4.0
+fraud_engine_risk_score_bucket{le="0.05"} 1423.0
+fraud_engine_risk_score_bucket{le="0.1"} 2671.0
+fraud_engine_risk_score_bucket{le="0.2"} 4910.0
+fraud_engine_risk_score_bucket{le="0.3"} 6780.0
+fraud_engine_risk_score_bucket{le="0.4"} 8478.0
+fraud_engine_risk_score_bucket{le="0.5"} 10093.0
+fraud_engine_risk_score_bucket{le="0.6"} 11599.0
+fraud_engine_risk_score_bucket{le="0.7"} 12953.0
+fraud_engine_risk_score_bucket{le="0.8"} 14026.0
+fraud_engine_risk_score_bucket{le="0.9"} 14923.0
+fraud_engine_risk_score_bucket{le="0.95"} 15272.0
+fraud_engine_risk_score_bucket{le="0.99"} 15666.0
+fraud_engine_risk_score_bucket{le="1.0"} 15809.0
+fraud_engine_risk_score_bucket{le="+Inf"} 15809.0
+fraud_engine_risk_score_count 15809.0
+fraud_engine_risk_score_sum 6363.791759237026
+# HELP fraud_engine_risk_score_created Deployed risk score
+# TYPE fraud_engine_risk_score_created gauge
+fraud_engine_risk_score_created 1.7978834405165617e+09
+# HELP fraud_engine_errors_total Scoring errors
+# TYPE fraud_engine_errors_total counter
+fraud_engine_errors_total 0.0
+# HELP fraud_engine_errors_created Scoring errors
+# TYPE fraud_engine_errors_created gauge
+fraud_engine_errors_created 1.797883440516584e+09

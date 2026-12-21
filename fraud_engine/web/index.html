@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud Operations Console</title>
+<style>
+  :root {
+    --paper: #F1EDE3;
+    --paper-2: #E7E0D2;
+    --panel: #FBF9F3;
+    --ink: #17191D;
+    --ink-2: #34373E;
+    --muted: #5C616A;
+    --line: #D7CDB9;
+    --line-2: #BFB29B;
+    --signal: #A83A2C;
+    --signal-soft: #F2E1DA;
+    --clear: #2C6349;
+    --clear-soft: #DFE8DF;
+    --focus: #1D4E5C;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { max-width: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.45 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--focus); }
+
+  .app { min-height: 100vh; display: flex; flex-direction: column; }
+
+  .top {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
+    padding: 18px 28px 16px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line-2);
+  }
+  .brand { display: flex; flex-direction: column; gap: 4px; }
+  .mark { font: 600 22px/1 var(--serif); letter-spacing: -0.01em; }
+  .tag { font: 10px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); }
+  .meta { text-align: right; font: 11px/1.5 var(--mono); color: var(--muted); }
+  .status { display: flex; align-items: center; justify-content: flex-end; gap: 7px; color: var(--ink-2); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); flex: 0 0 auto; }
+  .status.ok .dot { background: var(--clear); }
+  .status.bad .dot { background: var(--signal); }
+  .status.bad { color: var(--signal); }
+  .meta-line { margin-top: 3px; }
+  .meta-line b { color: var(--ink); font-weight: 500; }
+
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr) 360px;
+    align-items: start;
+    width: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  .pane { min-width: 0; padding: 22px 22px 34px; }
+  .pane + .pane { border-left: 1px solid var(--line); }
+  .pane-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding-bottom: 12px; margin-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pane-title { font: 700 10px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.16em; color: var(--ink-2); }
+  .pane-sub { font: 11px/1.3 var(--sans); color: var(--muted); text-align: right; }
+  .foot-note { margin: 16px 0 0; font: 11.5px/1.5 var(--sans); color: var(--muted); }
+
+  .queue { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
+  .queue-item {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px;
+    width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line);
+    padding: 12px 4px; cursor: pointer; transition: background 0.15s ease;
+  }
+  .queue-item:first-child { border-top: 0; }
+  .queue-item:hover { background: rgba(23, 25, 29, 0.045); }
+  .queue-item[aria-selected="true"] {
+    background: #E9E2D3;
+    box-shadow: inset 0 0 0 1px var(--ink-2);
+  }
+  .q-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .q-id { font: 11.5px/1.3 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+  .q-sub { font: 11.5px/1.3 var(--sans); color: var(--muted); }
+  .q-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .q-amount { font: 12px/1.3 var(--mono); white-space: nowrap; }
+  .q-tag { font: 9.5px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; }
+  .q-tag.fraud { color: var(--signal); }
+  .q-tag.legit { color: var(--clear); }
+
+  .receipt { background: var(--panel); border: 1px solid var(--line); padding: 18px; }
+  .receipt-top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+  .txn-id { font: 11px/1.3 var(--mono); color: var(--muted); margin-bottom: 7px; }
+  .amount { font: 600 26px/1.05 var(--mono); letter-spacing: -0.02em; }
+  .receipt-side { display: flex; flex-direction: column; gap: 7px; text-align: right; }
+  .receipt-side > div { display: flex; justify-content: flex-end; gap: 8px; align-items: baseline; }
+  .receipt-side .k { font: 9.5px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .receipt-side .v { font: 12.5px/1.2 var(--sans); color: var(--ink-2); }
+  .meta-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+  }
+  .meta-grid .k { font: 9.5px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .meta-grid .v { font: 12.5px/1.4 var(--sans); color: var(--ink-2); margin-top: 3px; overflow-wrap: anywhere; }
+
+  .score-form {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px; align-items: end; margin-top: 16px;
+  }
+  .score-form label {
+    display: block; margin-bottom: 5px;
+    font: 9.5px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+  }
+  .score-form input, .score-form select {
+    width: 100%; min-width: 0; padding: 10px 11px;
+    background: var(--panel); border: 1px solid var(--line-2); border-radius: 2px;
+    font: 13px/1.3 var(--sans);
+  }
+  .score-form input:focus, .score-form select:focus {
+    outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--focus);
+  }
+  .score-btn {
+    grid-column: 1 / -1; min-height: 44px;
+    background: var(--ink); color: var(--paper); border: 0;
+    padding: 12px 16px; cursor: pointer;
+    font: 700 12px/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase;
+    transition: background 0.15s ease, transform 0.05s ease;
+  }
+  .score-btn:hover { background: var(--focus); }
+  .score-btn:active { transform: translateY(1px); }
+  .score-btn:disabled { opacity: 0.6; cursor: wait; }
+  .score-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .hint { min-height: 18px; margin: 10px 0 0; font: 12px/1.4 var(--sans); color: var(--muted); }
+
+  .result { animation: fade-in 0.18s ease-out; }
+  @keyframes fade-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
+
+  .verdict-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .badge {
+    font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.12em;
+    padding: 9px 10px; border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge.alert { color: var(--signal); background: var(--signal-soft); border-color: #D9BDB2; }
+  .badge.clear { color: var(--clear); background: var(--clear-soft); border-color: #B7C9B8; }
+  .badge.pending { color: var(--muted); background: var(--paper-2); border-color: var(--line-2); }
+  .badge.error { color: #7E2A20; background: #F4E0DB; border-color: #D9BDB2; }
+  .badge.pending { animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+  @media (prefers-reduced-motion: reduce) { .badge.pending { animation: none; } }
+  .decision-note { font: 12px/1.4 var(--sans); color: var(--muted); }
+
+  .readout {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); margin-bottom: 12px;
+  }
+  .readout > div { background: var(--panel); padding: 10px 12px; min-width: 0; }
+  .readout .k { font: 9px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .readout .v { font: 14px/1.3 var(--mono); color: var(--ink); margin-top: 4px; }
+
+  .risk-meter { position: relative; height: 10px; background: var(--paper-2); border: 1px solid var(--line); margin: 2px 0 2px; }
+  #risk-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--signal); }
+  #risk-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); left: 50%; }
+  .risk-scale { display: flex; justify-content: space-between; font: 9px/1.3 var(--mono); color: var(--muted); margin: 0 0 18px; }
+
+  .section {
+    margin: 22px 0 10px; padding-top: 14px; border-top: 1px solid var(--line);
+    font: 700 10.5px/1.3 var(--sans); text-transform: uppercase; letter-spacing: 0.14em; color: var(--ink-2);
+  }
+  .reason { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .reason:last-child { border-bottom: 0; }
+  .reason-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .reason-title { font: 600 13px/1.35 var(--sans); }
+  .reason-sev { font: 9.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-align: right; }
+  .reason-detail { font: 12.5px/1.45 var(--sans); color: var(--ink-2); margin: 4px 0 8px; }
+  .bar { height: 5px; background: var(--paper-2); }
+  .bar > span { display: block; height: 100%; background: var(--signal); }
+  .reason-meta { font: 10.5px/1.4 var(--mono); color: var(--muted); margin-top: 5px; }
+
+  .contrib-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px;
+    padding: 7px 0; border-bottom: 1px dashed var(--line); font: 12px/1.4 var(--sans);
+  }
+  .contrib-row:last-child { border-bottom: 0; }
+  .contrib-row .label { min-width: 0; overflow-wrap: anywhere; }
+  .contrib-row .val { font: 11px/1.4 var(--mono); color: var(--ink-2); white-space: nowrap; }
+  .contrib-row .bar { grid-column: 1 / -1; margin-top: 4px; }
+  .contrib-row .bar > span { background: var(--focus); }
+
+  .json { margin-top: 18px; }
+  .json summary { cursor: pointer; font: 12px/1.4 var(--sans); color: var(--muted); }
+  .json pre {
+    margin: 10px 0 0; padding: 12px; max-height: 280px; overflow: auto;
+    background: #ECE6D8; border: 1px solid var(--line); font: 11px/1.45 var(--mono);
+  }
+  .empty { margin: 8px 0; font: 12.5px/1.5 var(--sans); color: var(--muted); }
+  .hidden { display: none !important; }
+
+  .foot {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 16px 28px 24px; border-top: 1px solid var(--line);
+    font: 11.5px/1.5 var(--sans); color: var(--muted);
+  }
+  .foot a { text-decoration: none; border-bottom: 1px solid var(--line-2); }
+  .foot a:hover { border-bottom-color: var(--focus); }
+
+  @media (max-width: 1180px) {
+    .layout { grid-template-columns: 260px minmax(0, 1fr); }
+    .pane.right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 760px) {
+    .top { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .meta { text-align: left; }
+    .status { justify-content: flex-start; }
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .pane { border-left: 0; border-top: 1px solid var(--line); padding: 18px 16px 26px; }
+    .pane.center, .pane.right { border-left: 0; }
+    .pane:first-child { border-top: 0; }
+    .amount { font-size: 22px; }
+    .foot { padding: 14px 16px 22px; }
+  }
+  @media (max-width: 420px) {
+    .readout { grid-template-columns: 1fr; }
+    .readout > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .readout .v { margin-top: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="mark">Fraud Operations</div>
+      <div class="tag">UPI · card · real-time scoring</div>
+    </div>
+    <div class="meta">
+      <div class="status" id="status"><span class="dot"></span><span id="status-text">connecting…</span></div>
+      <div class="meta-line">risk threshold <b id="threshold">–</b></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="pane left" aria-label="Sample queue">
+      <div class="pane-head">
+        <span class="pane-title">Queue</span>
+        <span class="pane-sub">held-out test period</span>
+      </div>
+      <div id="queue" class="queue" role="listbox" aria-label="Sample transactions"></div>
+      <p class="foot-note">Samples are scored against the live model with its warmup prefix. Edit a field, then score again.</p>
+    </aside>
+
+    <section class="pane center" aria-label="Transaction">
+      <div class="pane-head">
+        <span class="pane-title">Transaction</span>
+        <span class="pane-sub" id="txn-sub">no selection</span>
+      </div>
+
+      <div class="receipt">
+        <div class="receipt-top">
+          <div>
+            <div class="txn-id" id="txn-id">–</div>
+            <div class="amount" id="receipt-amount">–</div>
+          </div>
+          <div class="receipt-side">
+            <div><span class="k">channel</span><span class="v" id="head-channel">–</span></div>
+            <div><span class="k">time</span><span class="v" id="head-time">–</span></div>
+          </div>
+        </div>
+        <div class="meta-grid">
+          <div><div class="k">Customer</div><div class="v" id="meta-customer">–</div></div>
+          <div><div class="k">Card / device</div><div class="v" id="meta-card">–</div></div>
+          <div><div class="k">Risk</div><div class="v" id="meta-risk">–</div></div>
+          <div><div class="k">Probability</div><div class="v" id="meta-prob">–</div></div>
+        </div>
+      </div>
+
+      <form id="form" class="score-form">
+        <div><label for="amount">Amount (INR)</label><input id="amount" type="number" step="0.01" required></div>
+        <div><label for="channel">Channel</label><select id="channel"><option>CARD</option><option>UPI</option></select></div>
+        <div><label for="ts">Timestamp</label><input id="ts" type="datetime-local" step="1" required></div>
+        <div><label for="customer">Customer</label><input id="customer" required></div>
+        <div><label for="card">Card / device</label><input id="card" required></div>
+        <button id="score-btn" class="score-btn" type="submit">Score transaction</button>
+      </form>
+      <p id="hint" class="hint">Loading sample…</p>
+    </section>
+
+    <aside class="pane right" aria-label="Decision and reasons" aria-live="polite">
+      <div class="pane-head">
+        <span class="pane-title">Decision</span>
+        <span class="pane-sub" id="decision-sub">awaiting score</span>
+      </div>
+
+      <div id="result-empty" class="empty">Score a transaction to see the decision and reasons.</div>
+
+      <div id="result" class="result hidden">
+        <div class="verdict-row">
+          <span id="verdict" class="badge pending">SCORING</span>
+          <span id="decision-note" class="decision-note">model inference…</span>
+        </div>
+
+        <div class="readout">
+          <div><div class="k">Risk score</div><div class="v" id="out-risk">–</div></div>
+          <div><div class="k">Probability</div><div class="v" id="out-prob">–</div></div>
+          <div><div class="k">Threshold</div><div class="v" id="out-threshold">–</div></div>
+        </div>
+
+        <div class="risk-meter" aria-hidden="true"><span id="risk-fill"></span><span id="risk-tick"></span></div>
+        <div class="risk-scale"><span>0</span><span>threshold</span><span>1</span></div>
+
+        <h3 class="section">Why this decision</h3>
+        <div id="reasons"></div>
+
+        <h3 class="section">SHAP contributions</h3>
+        <div id="contribs"></div>
+
+        <details class="json">
+          <summary>Event JSON sent to /score</summary>
+          <pre id="json"></pre>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <div>CatBoost cost-sensitive · isotonic calibration · decisions in risk space</div>
+    <div><a href="/docs">API docs</a> · <a href="/metrics">Metrics</a></div>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { samples: [], current: null };
+
+const money = (v) => "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+function tsToLocal(ts) {
+  const d = new Date(ts * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+const localToTs = (v) => new Date(v).getTime() / 1000;
+const fmtTs = (ts) => {
+  if (!Number.isFinite(Number(ts))) return "–";
+  return new Date(Number(ts) * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+};
+
+function el(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+async function getJson(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function postScore(txn) {
+  const r = await fetch("/score", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ txn }),
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function refreshStatus() {
+  try {
+    const h = await getJson("/health");
+    $("threshold").textContent = Number(h.threshold_risk).toFixed(4);
+    $("status-text").textContent = `API ready · ${h.scored} scored · ${h.alerts} alerts`;
+    $("status").classList.add("ok");
+    $("status").classList.remove("bad");
+  } catch (e) {
+    $("status-text").textContent = "API unreachable";
+    $("status").classList.remove("ok");
+    $("status").classList.add("bad");
+    $("threshold").textContent = "–";
+  }
+}
+
+function renderQueue() {
+  const box = $("queue");
+  box.innerHTML = "";
+  state.samples.forEach((s) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "queue-item";
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", "false");
+    b.dataset.txn = s.txn_id;
+
+    const main = el("span", "q-main");
+    main.append(el("span", "q-id", s.txn_id));
+    main.append(el("span", "q-sub", `${s.label === "fraud" ? "Fraud" : "Legit"} · ${s.channel}`));
+
+    const right = el("span", "q-right");
+    right.append(el("span", "q-amount", money(s.amount)));
+    right.append(el("span", "q-tag " + s.label, s.label));
+
+    b.append(main, right);
+    b.addEventListener("click", () => selectSample(s));
+    box.appendChild(b);
+  });
+}
+
+function syncReceipt(txn) {
+  $("receipt-amount").textContent = money(txn.amount);
+  $("head-channel").textContent = txn.channel || "–";
+  $("head-time").textContent = fmtTs(txn.ts);
+  $("meta-customer").textContent = txn.customer_id || "–";
+  $("meta-card").textContent = txn.card_id || "–";
+  $("meta-risk").textContent = $("out-risk").textContent;
+  $("meta-prob").textContent = $("out-prob").textContent;
+}
+
+function selectSample(s) {
+  state.current = { ...s };
+  $("amount").value = s.amount;
+  $("channel").value = s.channel;
+  $("ts").value = tsToLocal(s.ts);
+  $("customer").value = s.customer_id;
+  $("card").value = s.card_id;
+  $("txn-id").textContent = s.txn_id;
+  $("txn-sub").textContent = `${s.label === "fraud" ? "Fraud" : "Legit"} sample · ${s.channel}`;
+
+  document.querySelectorAll(".queue-item").forEach((b) => {
+    b.setAttribute("aria-selected", String(b.dataset.txn === s.txn_id));
+  });
+
+  syncReceipt(state.current);
+  $("hint").textContent = `Scoring ${s.txn_id}…`;
+  score();
+}
+
+function setScoring(txn) {
+  $("result").hidden = false;
+  $("result-empty").hidden = true;
+  $("result").classList.add("is-scoring");
+  $("verdict").textContent = "SCORING";
+  $("verdict").className = "badge pending";
+  $("decision-note").textContent = "model inference…";
+  $("out-risk").textContent = "…";
+  $("out-prob").textContent = "…";
+  $("out-threshold").textContent = "–";
+  $("risk-fill").style.width = "0%";
+  $("reasons").innerHTML = "";
+  $("reasons").appendChild(el("p", "empty", "Scoring with the deployed model…"));
+  $("contribs").innerHTML = "";
+  $("json").textContent = JSON.stringify(txn, null, 2);
+}
+
+function renderResult(resp, txn) {
+  $("result").classList.remove("is-scoring");
+  $("verdict").textContent = resp.alert ? "ALERT" : "CLEAR";
+  $("verdict").className = "badge " + (resp.alert ? "alert" : "clear");
+  $("decision-note").textContent = resp.alert ? "above risk threshold" : "below risk threshold";
+
+  $("out-risk").textContent = Number(resp.risk_score).toFixed(4);
+  $("out-prob").textContent = resp.probability == null ? "–" : Number(resp.probability).toFixed(4);
+  $("out-threshold").textContent = Number(resp.threshold).toFixed(4);
+  $("meta-risk").textContent = $("out-risk").textContent;
+  $("meta-prob").textContent = $("out-prob").textContent;
+
+  const risk = Math.max(0, Math.min(1, Number(resp.risk_score)));
+  $("risk-fill").style.width = `${risk * 100}%`;
+  $("risk-tick").style.left = `${Math.max(0, Math.min(1, Number(resp.threshold))) * 100}%`;
+
+  const reasonsEl = $("reasons");
+  reasonsEl.innerHTML = "";
+  const reasons = (resp.reason_codes || []).slice().sort((a, b) => (b.contribution || 0) - (a.contribution || 0));
+  const max = reasons.length ? Math.max(...reasons.map((r) => Math.abs(r.contribution || 0))) : 1;
+
+  if (!reasons.length) {
+    reasonsEl.appendChild(el("p", "empty", "No material reason codes above the filter."));
+  } else {
+    reasons.forEach((r) => {
+      const card = el("div", "reason");
+      const top = el("div", "reason-top");
+      top.append(el("span", "reason-title", r.title || r.code));
+      top.append(el("span", "reason-sev", `${r.severity || ""} · ${r.direction || ""}`));
+      const detail = el("div", "reason-detail", r.detail || "");
+      const bar = el("div", "bar");
+      const fill = el("span");
+      fill.style.width = `${Math.max(0, Math.min(100, (Math.abs(r.contribution || 0) / max) * 100))}%`;
+      bar.appendChild(fill);
+      const meta = el("div", "reason-meta", `${r.code} · contribution ${Number(r.contribution || 0).toFixed(3)}`);
+      card.append(top, detail, bar, meta);
+      reasonsEl.appendChild(card);
+    });
+  }
+
+  const contribsEl = $("contribs");
+  contribsEl.innerHTML = "";
+  const contribs = (resp.contributions || [])
+    .slice()
+    .sort((a, b) => Math.abs(b.shap_value || 0) - Math.abs(a.shap_value || 0))
+    .slice(0, 8);
+  const maxAbs = contribs.length ? Math.max(...contribs.map((c) => Math.abs(c.shap_value || 0))) : 1;
+
+  if (!contribs.length) {
+    contribsEl.appendChild(el("p", "empty", "No SHAP contributions returned."));
+  } else {
+    contribs.forEach((c) => {
+      const row = el("div", "contrib-row");
+      row.append(el("span", "label", c.label || c.feature));
+      row.append(el("span", "val", Number(c.shap_value).toFixed(3)));
+      const bar = el("div", "bar");
+      const fill = el("span");
+      fill.style.width = `${Math.max(0, Math.min(100, (Math.abs(c.shap_value || 0) / maxAbs) * 100))}%`;
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      contribsEl.appendChild(row);
+    });
+  }
+
+  $("json").textContent = JSON.stringify(txn, null, 2);
+}
+
+function renderError(message, txn) {
+  $("result").classList.remove("is-scoring");
+  $("verdict").textContent = "ERROR";
+  $("verdict").className = "badge error";
+  $("decision-note").textContent = "request failed";
+  $("out-risk").textContent = "–";
+  $("out-prob").textContent = "–";
+  $("out-threshold").textContent = "–";
+  $("meta-risk").textContent = "–";
+  $("meta-prob").textContent = "–";
+  $("risk-fill").style.width = "0%";
+  $("reasons").innerHTML = "";
+  $("reasons").appendChild(el("p", "empty", message));
+  $("contribs").innerHTML = "";
+  if (txn) $("json").textContent = JSON.stringify(txn, null, 2);
+}
+
+async function score() {
+  if (!state.current) return;
+  const btn = $("score-btn");
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Scoring…";
+
+  const txn = {
+    ...state.current,
+    amount: Number($("amount").value),
+    channel: $("channel").value,
+    ts: localToTs($("ts").value),
+    customer_id: $("customer").value,
+    card_id: $("card").value,
+  };
+  state.current = txn;
+  syncReceipt(txn);
+  setScoring(txn);
+
+  try {
+    const resp = await postScore(txn);
+    renderResult(resp, txn);
+    $("hint").textContent = `Scored ${txn.txn_id} · risk ${Number(resp.risk_score).toFixed(4)}`;
+    refreshStatus();
+  } catch (e) {
+    renderError(e.message, txn);
+    $("hint").textContent = "Scoring failed.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+async function init() {
+  try {
+    const j = await getJson("/samples");
+    state.samples = j.samples || [];
+    renderQueue();
+    if (state.samples.length) selectSample(state.samples[0]);
+    else $("result-empty").textContent = "No samples available.";
+  } catch (e) {
+    $("queue").innerHTML = "";
+    $("queue").appendChild(el("p", "empty", "Could not load samples."));
+    $("result-empty").textContent = "API unavailable. Serve this page from the fraud API (http://127.0.0.1:9101/ui).";
+  }
+  refreshStatus();
+  setInterval(refreshStatus, 5000);
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  score();
+});
+
+["input", "change"].forEach((evt) => {
+  $("form").addEventListener(evt, () => {
+    if (!state.current) return;
+    syncReceipt({
+      ...state.current,
+      amount: Number($("amount").value),
+      channel: $("channel").value,
+      ts: localToTs($("ts").value),
+      customer_id: $("customer").value,
+      card_id: $("card").value,
+    });
+    $("hint").textContent = "Modified — score to re-run.";
+  });
+});
+
+init();
+</script>
+</body>
+</html>
