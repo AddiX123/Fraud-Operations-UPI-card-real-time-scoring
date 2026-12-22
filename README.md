@@ -22,7 +22,7 @@ customer's own history.
 | Precision @ that threshold | 0.945 |
 | Alerts | 146 (0.92% of 15,809 test events) |
 | False positive rate | 0.0512% |
-| Expected cost | INR 27,100 (FP=15, FN=2,500) |
+| Expected cost | INR 27,100 (8 false alerts × INR 200; 51 missed × INR 500) |
 | Live replay: events scored / alerts | 15,809 / 146 |
 | Live vs. offline precision / recall | identical (0.945 / 0.730) |
 | Per-event latency p95 (features + batch scoring) | 0.30 ms |
@@ -112,7 +112,8 @@ redis-server --port 6399 --save "" --daemonize yes
 
 make demo     # generate -> features -> train (CS vs SMOTE) -> evaluate -> live replay -> reports
 make api      # FastAPI on :9101 with the trained model + warmup
-make test     # 9 unit tests (~4s)
+	make test     # 9 unit tests (~4s): 8 pass; the Redis consumer test skips when
+	            # 127.0.0.1:6399 is unavailable. Start Redis on 6399 for 9/9.
 ```
 
 `make demo` is reproducible from a cold Redis: it regenerates the data, retrains,
@@ -145,13 +146,11 @@ contributions.
 
 ## Web UI
 
-`http://127.0.0.1:9101/ui` — a single-page operations console (no build step). It
-lists curated held-out samples (one fraud alert, two legitimate clears), lets you
-edit amount/channel/time/customer/card and score, and shows a risk meter against
-the threshold, material SHAP reason codes, top SHAP contributions, and the exact
-event JSON. The API scores against its warmup snapshot without mutating live
-feature state, so repeated scores are deterministic; the Redis stream consumer
-commits each event (the stateful path).
+`http://127.0.0.1:9101/ui` — a single-page operations console and fraud playbook (no build step).
+
+**Console.** A held-out queue (one account-takeover fraud, two legitimate clears) with the raw event, editable amount/channel/timestamp/customer/device, and context fields (merchant, MCC risk, country, entry mode, 3-D Secure, beneficiary). Scoring shows the risk meter against the cost-optimal threshold, material SHAP reason codes, top contributions, latency, and the exact JSON sent to `/score`. Ground truth is revealed only after the decision. The API scores against its frozen warmup snapshot without mutating live feature state, so repeated scores are deterministic; the Redis stream consumer commits each event (the stateful path). If the API is unreachable, the console shows an offline banner and an error state instead of failing silently.
+
+**Playbook.** An editorial guide for two audiences: customers spotting fraud on a statement (amount/velocity, merchant mismatches, timing/context, sanity checks) and India-specific first actions (lock funds, preserve proof, bank dispute, 1930 / cybercrime.gov.in, Sanchar Saathi Chakshu within 30 days, RBI Ombudsman via cms.rbi.org.in after 30 days). It also maps the product target — prevent, intercept, contain — against what this build actually implements, with an architecture diagram, measured test-split results, and a model card/limits list. The console's "Open the fraud sample" and "Open a legit clear" actions deep-link into the scorer.
 
 ## Observability
 
@@ -164,8 +163,9 @@ commits each event (the stateful path).
 ## Tests
 
 `tests/test_engine.py` covers feature causality, cost-threshold behavior under
-changed costs, model comparison, stream handling, and alerting. 9/9 pass
-(~4.3s).
+changed costs, model comparison, stream handling, and alerting. 8/9 pass
+(~4s) without Redis; the stream consumer test skips when `127.0.0.1:6399` is
+unavailable. Start Redis on 6399 and all 9 pass (~4.3s).
 
 ## Limitations / honest notes
 
@@ -173,6 +173,10 @@ changed costs, model comparison, stream handling, and alerting. 9/9 pass
   rows; it is a portfolio/architecture demonstration, not a production fraud model.
   Real deployment needs labeled transaction data, drift monitoring, and online
   retraining.
+- **Synthetic amount shortcut.** The generator rounds some legitimate amounts to
+  the nearest 100, and the model can use `is_round_amount` as a shortcut in this
+  demo. The reported metrics reflect that synthetic structure; they are not
+  evidence of production performance.
 - **Redis Streams, not Kafka.** Kafka was unavailable; the consumer/group/batch
   design maps to Kafka consumer groups with the same semantics.
 - **Single Redis instance**, no persistence in the demo (`--save ""`); AOF/RDB and
@@ -204,7 +208,7 @@ fraud_engine/
   stream.py    # Redis Streams bus/consumer, batches, JSONL, pending, NOGROUP recovery
   engine.py    # scoring, Prometheus counters/histograms
   api.py       # FastAPI /score (stateless), /health, /metrics, /ui
-  web/         # index.html (operations console) + samples.json
+  web/         # index.html (operations console + fraud playbook) + samples.json
   demo.py      # end-to-end reproducible pipeline
 tests/test_engine.py
 artifacts/     # model.joblib, CS/SMOTE models, warmup.joblib (generated)
