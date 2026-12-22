@@ -1007,11 +1007,18 @@
           </p>
 <pre class="code">python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+make tui
+# terminal console: live feed, full-screen alarm, local PIN verification
+
+# or, for the web UI:
 make api
-# open http://127.0.0.1:9101/ui</pre>
+# open http://&lt;host-ip&gt;:9101/ui from other LAN devices</pre>
           <p class="fine">
-            Redis is only needed for the stream/demo path, not for the single-event API or this UI.
-            The UI scores against a frozen warmup snapshot and commits each event in the stream path.
+            <code>make tui</code> is host-local and asks for a local app PIN — not the
+            OS lock-screen password, which a terminal/app cannot read. The web UI is
+            served on <code>0.0.0.0:9101</code> so other LAN devices can open it; use
+            <code>make api-local</code> for host-only. Redis is only needed for the
+            stream/demo path, not for the single-event API or this UI.
           </p>
         </div>
         <div class="run-side">

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 from pathlib import Path
 
 import joblib
@@ -93,6 +94,15 @@ def load_engine(model_path: Path, redis_url: str | None = None) -> FraudEngine:
     return engine
 
 
+def _lan_ip() -> str | None:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("8.8.8.8", 80))
+            return str(sock.getsockname()[0])
+    except OSError:
+        return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fraud detection scoring API + UI")
     parser.add_argument("--model", default="artifacts/model.joblib")
@@ -103,6 +113,12 @@ def main() -> None:
     engine = load_engine(Path(args.model))
     app = create_app(engine)
     print(f"Fraud scoring API + UI on http://{args.host}:{args.port}/ui (threshold={engine.threshold:.4f})")
+    if args.host in {"0.0.0.0", "::"}:
+        lan = _lan_ip()
+        if lan:
+            print(f"LAN UI: http://{lan}:{args.port}/ui")
+        print("WARNING: bound to all interfaces. Use only on a trusted local network;")
+        print("add authentication before exposing this service beyond your LAN.")
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 

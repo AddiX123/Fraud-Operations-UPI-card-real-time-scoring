@@ -35,8 +35,8 @@ final days of the window.
 
 ### Why cost-sensitive learning, not SMOTE
 
-The business cost is asymmetric: a missed fraud costs INR 2,500, a false alert costs
-INR 15. The primary strategy is cost-sensitive learning (CatBoost with `class_weight`
+The business cost is asymmetric: a missed fraud costs INR 500, a false alert costs
+INR 200. The primary strategy is cost-sensitive learning (CatBoost with `class_weight`
 tuned to the INR ratio), which trains on the real distribution.
 
 SMOTE was run as a controlled benchmark on an identical 40k subsample with identical
@@ -111,9 +111,10 @@ python3 -m venv .venv
 redis-server --port 6399 --save "" --daemonize yes
 
 make demo     # generate -> features -> train (CS vs SMOTE) -> evaluate -> live replay -> reports
-make api      # FastAPI on :9101 with the trained model + warmup
-	make test     # 9 unit tests (~4s): 8 pass; the Redis consumer test skips when
-	            # 127.0.0.1:6399 is unavailable. Start Redis on 6399 for 9/9.
+make api      # FastAPI on :9101 with the trained model + warmup (binds 0.0.0.0 for LAN UI)
+make tui      # terminal console: live feed, alarm modal, local PIN verification
+make test     # 13 unit tests (~16s): 12 pass; the Redis consumer test skips when
+              # 127.0.0.1:6399 is unavailable. Start Redis on 6399 for 13/13.
 ```
 
 `make demo` is reproducible from a cold Redis: it regenerates the data, retrains,
@@ -122,7 +123,8 @@ replays the live split through Redis Streams, and rewrites `reports/` and `artif
 ### API
 
 ```bash
-make api   # http://127.0.0.1:9101
+make api        # 0.0.0.0:9101; prints the LAN URL
+make api-local  # 127.0.0.1:9101 only
 ```
 
 - `POST /score` body: `{"txn": { ...raw event... }}` (the event needs `ts`,
@@ -151,6 +153,23 @@ contributions.
 **Console.** A held-out queue (one account-takeover fraud, two legitimate clears) with the raw event, editable amount/channel/timestamp/customer/device, and context fields (merchant, MCC risk, country, entry mode, 3-D Secure, beneficiary). Scoring shows the risk meter against the cost-optimal threshold, material SHAP reason codes, top contributions, latency, and the exact JSON sent to `/score`. Ground truth is revealed only after the decision. The API scores against its frozen warmup snapshot without mutating live feature state, so repeated scores are deterministic; the Redis stream consumer commits each event (the stateful path). If the API is unreachable, the console shows an offline banner and an error state instead of failing silently.
 
 **Playbook.** An editorial guide for two audiences: customers spotting fraud on a statement (amount/velocity, merchant mismatches, timing/context, sanity checks) and India-specific first actions (lock funds, preserve proof, bank dispute, 1930 / cybercrime.gov.in, Sanchar Saathi Chakshu within 30 days, RBI Ombudsman via cms.rbi.org.in after 30 days). It also maps the product target — prevent, intercept, contain — against what this build actually implements, with an architecture diagram, measured test-split results, and a model card/limits list. The console's "Open the fraud sample" and "Open a legit clear" actions deep-link into the scorer.
+
+## Terminal UI
+
+`make tui` opens a Hermes-style terminal console (Textual). It loads the committed model and warmup, then runs a synthetic demo feed by default (1,500 events, 60 ms/event). It shows a live table, the latest transaction's risk/threshold, risk bar, reason codes, SHAP contributions, latency, and the alert state. When a fraud signal fires, a full-screen alarm modal appears with a bell/flash and asks for a local verification PIN.
+
+Commands in the bottom input: `help`, `pause`, `resume`, `rescan`, `pin`, `alert`, `clear`, `quit`. The first alarm can set the PIN; `pin` changes it. The PIN is 4–16 characters and stays in memory. It is not the OS lock-screen password — a terminal/app cannot read that, and the prompt says so. After three wrong attempts the alarm locks and asks you to dismiss it. Set `FRAUD_TUI_PIN` if you want to provide it without putting it in shell history.
+
+Replay a JSONL export instead of the demo:
+
+```bash
+.venv/bin/python -m fraud_engine.tui --file events.jsonl
+.venv/bin/python -m fraud_engine.tui --rows 400 --rate 0.02
+```
+
+The TUI needs `artifacts/model.joblib` and `artifacts/warmup.joblib`; if missing, run `make demo` first. This is a local demo/replay console; the live Redis Streams path is the production-like event path (`make demo` / stream consumer). The TUI is host-local; the web UI is for other devices.
+
+**LAN access.** `make api` binds `0.0.0.0:9101` and prints the LAN URL; other devices on the same trusted network can open `http://<host-ip>:9101/ui`. Allow port 9101 in the host firewall. Use `make api-local` for host-only. There is no auth; do not expose this service to the internet.
 
 ## Deploy
 
@@ -197,8 +216,9 @@ Docker job means the image a host would run is validated.
 `tests/test_engine.py` covers feature causality, cost-threshold behavior under
 changed costs, model comparison, stream handling, and alerting.
 `tests/test_api.py` covers `/`, `/api`, `/health`, and a scoring call.
-9/10 pass (~15s) without Redis; the stream consumer test skips when
-`127.0.0.1:6399` is unavailable. Start Redis on 6399 and all 10 pass.
+`tests/test_tui.py` covers the TUI's PIN/risk-bar/time helpers.
+12/13 pass (~16s) without Redis; the stream consumer test skips when
+`127.0.0.1:6399` is unavailable. Start Redis on 6399 and all 13 pass.
 
 ## Limitations / honest notes
 
@@ -241,12 +261,14 @@ fraud_engine/
   stream.py    # Redis Streams bus/consumer, batches, JSONL, pending, NOGROUP recovery
   engine.py    # scoring, Prometheus counters/histograms
   api.py       # FastAPI /, /api, /score, /health, /metrics, /ui
+  tui.py         # Textual terminal console: live feed, alarm modal, local PIN
   web/         # index.html (operations console + fraud playbook) + samples.json
   demo.py      # end-to-end reproducible pipeline
 tests/
   __init__.py
   test_engine.py
   test_api.py
+  test_tui.py
 scripts/smoke.py
 artifacts/     # model.joblib, CS/SMOTE models, warmup.joblib (generated)
 reports/       # summary.json, comparisons.json, threshold_sweep.json,
