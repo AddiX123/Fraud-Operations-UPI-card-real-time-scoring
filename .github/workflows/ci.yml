@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Start API and smoke test
+        run: |
+          python -m fraud_engine.api --model artifacts/model.joblib --host 127.0.0.1 --port 9101 > /tmp/api.log 2>&1 &
+          echo $! > /tmp/api.pid
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:9101/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/smoke.py
+          kill $(cat /tmp/api.pid) 2>/dev/null || true
+
+      - name: API log on failure
+        if: failure()
+        run: cat /tmp/api.log 2>/dev/null || true
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t fraud-ui:ci .
+
+      - name: Run and smoke test image
+        run: |
+          docker run -d --name fraud-ui -p 9101:9101 fraud-ui:ci
+          trap 'docker rm -f fraud-ui >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:9101/health >/dev/null; then break; fi
+            sleep 2
+          done
+          python scripts/smoke.py

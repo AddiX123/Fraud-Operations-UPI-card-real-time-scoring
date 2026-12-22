@@ -154,24 +154,35 @@ contributions.
 
 ## Deploy
 
-There are two targets, because GitHub Pages only serves static files.
+The static showcase is live at
+https://addix123.github.io/Fraud-Operations-UPI-card-real-time-scoring/
+GitHub Pages is enabled with source `gh-pages` / `/ (root)`. The workflow
+`.github/workflows/deploy-pages.yml` publishes `site/` to `gh-pages` on every
+push to main, and Pages rebuilds automatically. The page is static: it shows
+precomputed held-out results and the playbook, and cannot score new transactions.
 
-**Public static showcase.** `site/index.html` is a self-contained page with the playbook and precomputed held-out results. The workflow publishes `site/` to the `gh-pages` branch on every push to main. Enable Pages once:
+The full API + UI is CI-built but not publicly hosted yet. Docker and Render
+configs are included, and `.github/workflows/ci.yml` builds the image and
+smoke-tests `/health`, `/`, `/api`, and `/score` on every push, so the Docker
+path is verified before it reaches a host.
 
-1. Open `https://github.com/AddiX123/Fraud-Operations-UPI-card-real-time-scoring/settings/pages`.
-2. Set Source to **Deploy from a branch**, Branch `gh-pages` / `/ (root)`, then Save.
-3. The site is served at `https://addix123.github.io/Fraud-Operations-UPI-card-real-time-scoring/` (allow a minute after the first deploy).
-
-The static page cannot call the FastAPI service; it shows results precomputed from the committed model. Run the API locally or in a container for live scoring.
-
-**Live API + UI (container).** The app is a FastAPI service with the model and warmup artifacts. Docker and Render configs are included:
+Run it locally:
 
 ```bash
 docker build -t fraud-ui .
 docker run --rm -p 9101:9101 fraud-ui
+# open http://127.0.0.1:9101/  (UI) or /ui
 ```
 
-Or connect the repo to Render; `render.yaml` defines a Docker web service with a `/health` check, and the app binds to `$HOST:$PORT`. The image includes `artifacts/model.joblib` and `artifacts/warmup.joblib`. Redis is only needed for the stream/demo path, not the single-event API or UI.
+Or connect the repo to Render; `render.yaml` defines a Docker web service with
+a `/health` check, and the app binds to `$HOST:$PORT`. The image includes
+`artifacts/model.joblib` and `artifacts/warmup.joblib`. Redis is only needed
+for the stream/demo path, not the single-event API or UI.
+
+**CI.** On every push/PR, `ci.yml` runs the unit tests, starts the API, runs
+`scripts/smoke.py` against `/health`, `/`, `/api`, and `/score`, then builds
+the Docker image and runs the same smoke test inside the container. A green
+Docker job means the image a host would run is validated.
 
 ## Observability
 
@@ -184,9 +195,10 @@ Or connect the repo to Render; `render.yaml` defines a Docker web service with a
 ## Tests
 
 `tests/test_engine.py` covers feature causality, cost-threshold behavior under
-changed costs, model comparison, stream handling, and alerting. 8/9 pass
-(~4s) without Redis; the stream consumer test skips when `127.0.0.1:6399` is
-unavailable. Start Redis on 6399 and all 9 pass (~4.3s).
+changed costs, model comparison, stream handling, and alerting.
+`tests/test_api.py` covers `/`, `/api`, `/health`, and a scoring call.
+9/10 pass (~15s) without Redis; the stream consumer test skips when
+`127.0.0.1:6399` is unavailable. Start Redis on 6399 and all 10 pass.
 
 ## Limitations / honest notes
 
@@ -228,16 +240,20 @@ fraud_engine/
   explain.py   # TreeSHAP + reason codes vs. customer baselines
   stream.py    # Redis Streams bus/consumer, batches, JSONL, pending, NOGROUP recovery
   engine.py    # scoring, Prometheus counters/histograms
-  api.py       # FastAPI /score (stateless), /health, /metrics, /ui
+  api.py       # FastAPI /, /api, /score, /health, /metrics, /ui
   web/         # index.html (operations console + fraud playbook) + samples.json
   demo.py      # end-to-end reproducible pipeline
-tests/test_engine.py
+tests/
+  __init__.py
+  test_engine.py
+  test_api.py
+scripts/smoke.py
 artifacts/     # model.joblib, CS/SMOTE models, warmup.joblib (generated)
 reports/       # summary.json, comparisons.json, threshold_sweep.json,
                # alerts_sample.csv, eval_sample.csv, alerts.jsonl, live_predictions.jsonl
 prometheus/    # prometheus.yml
 dashboards/    # fraud_dashboard.json
 site/          # static GitHub Pages showcase (playbook + precomputed results)
-.github/workflows/deploy-pages.yml
+.github/workflows/ci.yml, deploy-pages.yml
 Dockerfile, render.yaml, .dockerignore, Makefile, requirements.txt
 ```

@@ -64,6 +64,10 @@ def create_app(engine: FraudEngine) -> FastAPI:
 
     @app.get("/")
     def root():
+        return FileResponse(web_dir / "index.html")
+
+    @app.get("/api")
+    def api_info():
         return {
             "service": "upi-card-fraud-engine",
             "ui": "/ui",

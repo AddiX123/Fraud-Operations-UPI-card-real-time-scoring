@@ -15,4 +15,7 @@ COPY artifacts ./artifacts
 
 EXPOSE 9101
 
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '9101') + '/health', timeout=2)"
+
 CMD ["python", "-m", "fraud_engine.api", "--model", "artifacts/model.joblib"]
