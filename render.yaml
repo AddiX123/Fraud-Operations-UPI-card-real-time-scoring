@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: fraud-operations-console
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

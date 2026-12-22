@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -91,8 +92,8 @@ def load_engine(model_path: Path, redis_url: str | None = None) -> FraudEngine:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fraud detection scoring API + UI")
     parser.add_argument("--model", default="artifacts/model.joblib")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=9101)
+    parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "9101")))
     args = parser.parse_args()
 
     engine = load_engine(Path(args.model))

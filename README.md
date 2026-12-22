@@ -152,6 +152,25 @@ contributions.
 
 **Playbook.** An editorial guide for two audiences: customers spotting fraud on a statement (amount/velocity, merchant mismatches, timing/context, sanity checks) and India-specific first actions (lock funds, preserve proof, bank dispute, 1930 / cybercrime.gov.in, Sanchar Saathi Chakshu within 30 days, RBI Ombudsman via cms.rbi.org.in after 30 days). It also maps the product target — prevent, intercept, contain — against what this build actually implements, with an architecture diagram, measured test-split results, and a model card/limits list. The console's "Open the fraud sample" and "Open a legit clear" actions deep-link into the scorer.
 
+## Deploy
+
+There are two targets, because GitHub Pages only serves static files.
+
+**Public static showcase (instant).** `site/index.html` is a self-contained page with the playbook and precomputed held-out results. `.github/workflows/deploy-pages.yml` enables Pages and deploys `site/` on pushes to main (or via Actions → Run workflow). Expected URL once deployed:
+
+`https://addix123.github.io/Fraud-Operations-UPI-card-real-time-scoring/`
+
+The static page cannot call the FastAPI service; it shows results precomputed from the committed model. Run the API locally or in a container for live scoring.
+
+**Live API + UI (container).** The app is a FastAPI service with the model and warmup artifacts. Docker and Render configs are included:
+
+```bash
+docker build -t fraud-ui .
+docker run --rm -p 9101:9101 fraud-ui
+```
+
+Or connect the repo to Render; `render.yaml` defines a Docker web service with a `/health` check, and the app binds to `$HOST:$PORT`. The image includes `artifacts/model.joblib` and `artifacts/warmup.joblib`. Redis is only needed for the stream/demo path, not the single-event API or UI.
+
 ## Observability
 
 - `prometheus/prometheus.yml` scrapes `127.0.0.1:9101/metrics`.
@@ -216,5 +235,7 @@ reports/       # summary.json, comparisons.json, threshold_sweep.json,
                # alerts_sample.csv, eval_sample.csv, alerts.jsonl, live_predictions.jsonl
 prometheus/    # prometheus.yml
 dashboards/    # fraud_dashboard.json
-Makefile, requirements.txt
+site/          # static GitHub Pages showcase (playbook + precomputed results)
+.github/workflows/deploy-pages.yml
+Dockerfile, render.yaml, .dockerignore, Makefile, requirements.txt
 ```

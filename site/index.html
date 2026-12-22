@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="A real-time UPI and card fraud scoring showcase: held-out results, SHAP reason codes, and an India fraud playbook.">
+<title>Fraud Operations · UPI & card scoring</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317181A'/%3E%3Ctext x='16' y='22' font-family='Georgia,serif' font-size='18' fill='%23F2EEE4' text-anchor='middle'%3EF%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #F2EEE4;
+    --paper-2: #E8E1D3;
+    --panel: #FBF8F1;
+    --ink: #17181A;
+    --ink-2: #33363C;
+    --muted: #5B5E66;
+    --line: #D7CCB9;
+    --line-2: #B9AC96;
+    --clay: #A8432C;
+    --clay-soft: #F0DDD4;
+    --clay-line: #D3AEA1;
+    --green: #2F6047;
+    --green-soft: #DDE7DC;
+    --green-line: #B3C4B4;
+    --focus: #1D4E5C;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--focus); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  .narrow { max-width: 860px; }
+  .eyebrow {
+    margin: 0 0 10px;
+    font: 700 10.5px/1.3 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--clay);
+  }
+  .muted { color: var(--muted); }
+  .fine { font: 11.5px/1.55 var(--sans); color: var(--muted); }
+  .skip {
+    position: absolute; left: -9999px; top: 0;
+    background: var(--ink); color: var(--paper); padding: 10px 14px; z-index: 100;
+  }
+  .skip:focus { left: 12px; top: 12px; }
+
+  /* header */
+  .site-head {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(242, 238, 228, 0.97);
+    border-bottom: 1px solid var(--line-2);
+  }
+  .head-inner {
+    min-height: 64px;
+    display: flex; align-items: center; gap: 20px;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    color: var(--ink); text-decoration: none; flex: 0 0 auto;
+  }
+  .brand-mark {
+    width: 28px; height: 28px; display: grid; place-items: center;
+    border: 1px solid var(--ink); font: 600 15px/1 var(--serif);
+  }
+  .brand-type { display: flex; flex-direction: column; gap: 1px; }
+  .brand-name { font: 600 17px/1.05 var(--serif); letter-spacing: -0.01em; }
+  .brand-sub {
+    font: 9px/1.2 var(--mono); text-transform: uppercase;
+    letter-spacing: 0.13em; color: var(--muted);
+  }
+  .nav { display: flex; align-items: center; gap: 4px; margin-left: 8px; border-left: 1px solid var(--line); padding-left: 14px; }
+  .nav a {
+    color: var(--muted); text-decoration: none;
+    padding: 9px 10px; font: 600 12.5px/1 var(--sans);
+  }
+  .nav a:hover { color: var(--ink); }
+  .head-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .pill {
+    display: inline-flex; align-items: center;
+    border: 1px solid var(--line-2); background: var(--panel);
+    padding: 7px 9px;
+    font: 9px/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted); white-space: nowrap;
+  }
+  .pill strong { color: var(--ink); font-weight: 700; }
+
+  /* hero */
+  .hero { padding: 62px 0 54px; border-bottom: 1px solid var(--line); }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
+    gap: 48px; align-items: center;
+  }
+  .hero h1 {
+    margin: 0 0 18px;
+    font: 600 clamp(38px, 5.4vw, 72px)/1.02 var(--serif);
+    letter-spacing: -0.028em;
+    text-wrap: balance;
+    max-width: 15ch;
+  }
+  .lede {
+    margin: 0 0 22px;
+    max-width: 64ch;
+    font: 17.5px/1.5 var(--sans);
+    color: var(--ink-2);
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--ink); background: var(--ink); color: var(--paper);
+    padding: 13px 17px;
+    font: 700 11px/1 var(--sans); letter-spacing: 0.11em; text-transform: uppercase;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--focus); border-color: var(--focus); }
+  .btn.secondary { background: transparent; color: var(--ink); }
+  .btn.secondary:hover { background: var(--paper-2); }
+  .hero-note { margin: 0; font: 11px/1.5 var(--mono); color: var(--muted); }
+
+  .hero-card {
+    background: var(--panel);
+    border: 1px solid var(--ink);
+    padding: 22px;
+  }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .tag {
+    font: 9px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-block;
+    font: 700 10px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.12em;
+    padding: 9px 10px; border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge.alert { color: var(--clay); background: var(--clay-soft); border-color: var(--clay-line); }
+  .badge.clear { color: var(--green); background: var(--green-soft); border-color: var(--green-line); }
+  .hero-amount {
+    font: 600 34px/1 var(--mono); letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .card-meta {
+    margin: 7px 0 18px;
+    font: 11px/1.45 var(--sans); color: var(--muted);
+  }
+  .risk-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font: 10px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); margin-bottom: 7px;
+  }
+  .risk-row b { font: 700 16px/1 var(--mono); color: var(--ink); letter-spacing: 0; }
+  .meter {
+    position: relative; height: 12px;
+    background: var(--paper-2); border: 1px solid var(--line);
+    margin-bottom: 6px;
+  }
+  .meter > span {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 99.01%; background: var(--clay);
+  }
+  .meter > i {
+    position: absolute; top: -4px; bottom: -4px; width: 2px;
+    background: var(--ink); left: 98.97%;
+  }
+  .scale {
+    display: flex; justify-content: space-between;
+    font: 8.5px/1.3 var(--mono); color: var(--muted); margin-bottom: 16px;
+  }
+  .reason-list { border-top: 1px solid var(--line); }
+  .reason { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .reason-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .reason .rt { font: 600 13.5px/1.35 var(--sans); }
+  .reason .rc { font: 10px/1.3 var(--mono); color: var(--clay); white-space: nowrap; }
+  .reason p { margin: 4px 0 0; font: 12px/1.45 var(--sans); color: var(--ink-2); }
+  .hero-card .fine { margin: 14px 0 0; }
+
+  /* sections */
+  .section { padding: 58px 0; border-bottom: 1px solid var(--line); }
+  .section-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 0.7fr);
+    gap: 32px; align-items: end; margin-bottom: 26px;
+  }
+  .section h2 {
+    margin: 0;
+    font: 600 clamp(30px, 4vw, 46px)/1.08 var(--serif);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .section-dek {
+    margin: 0; font: 14.5px/1.55 var(--sans); color: var(--ink-2);
+  }
+
+  /* result cards */
+  .result-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .result-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--line-2);
+    padding: 20px;
+    display: flex; flex-direction: column;
+  }
+  .result-card.fraud { border-top-color: var(--clay); }
+  .result-card.clear { border-top-color: var(--green); }
+  .result-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+  .result-id { font: 11px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  .result-amount {
+    font: 600 25px/1.05 var(--mono); letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .result-meta {
+    margin: 6px 0 16px;
+    font: 11px/1.45 var(--sans); color: var(--muted);
+  }
+  .result-risk {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    padding: 11px 0; margin-bottom: 12px;
+  }
+  .result-risk .k {
+    font: 9px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .result-risk .v { font: 600 20px/1 var(--mono); }
+  .result-card .meter { margin-bottom: 4px; }
+  .result-card .scale { margin-bottom: 14px; }
+  .result-reasons { display: grid; gap: 0; }
+  .mini-reason {
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+  .mini-reason:first-child { border-top: 0; padding-top: 0; }
+  .mini-reason .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .mini-reason .t { font: 600 12.5px/1.35 var(--sans); }
+  .mini-reason .c { font: 10px/1.3 var(--mono); color: var(--clay); white-space: nowrap; }
+  .mini-reason p { margin: 3px 0 0; font: 11.5px/1.45 var(--sans); color: var(--ink-2); }
+  .result-card .fine { margin: 14px 0 0; }
+
+  /* playbook */
+  .playbook { padding-bottom: 64px; }
+  .playbook .narrow { padding: 0 24px; }
+  .pb-head { padding: 64px 0 34px; border-bottom: 1px solid var(--line); }
+  .pb-head h2 {
+    margin: 0 0 14px;
+    font: 600 clamp(34px, 5vw, 58px)/1.04 var(--serif);
+    letter-spacing: -0.025em;
+    max-width: 18ch;
+  }
+  .pb-head p {
+    margin: 0 0 20px; max-width: 70ch;
+    font: 17px/1.5 var(--sans); color: var(--ink-2);
+  }
+  .toc {
+    display: flex; flex-wrap: wrap; gap: 6px 16px;
+    padding: 14px 0; border-top: 1px solid var(--line);
+    font: 11px/1.4 var(--sans);
+  }
+  .toc a { color: var(--ink-2); text-decoration: none; }
+  .toc a:hover { color: var(--clay); }
+  .playbook section { padding: 38px 0 4px; scroll-margin-top: 78px; }
+  .playbook h3 {
+    margin: 0 0 12px;
+    font: 600 clamp(25px, 3.2vw, 34px)/1.12 var(--serif);
+    letter-spacing: -0.015em;
+  }
+  .playbook h3 .num {
+    display: inline-block; margin-right: 12px;
+    font: 600 11px/1 var(--mono); color: var(--clay);
+    transform: translateY(-4px);
+  }
+  .playbook h4 {
+    margin: 22px 0 8px;
+    font: 600 16px/1.3 var(--sans);
+  }
+  .playbook p { margin: 0 0 14px; font: 15px/1.62 var(--sans); color: #24262B; }
+  .playbook strong { font-weight: 700; }
+  .playbook code {
+    font: 11.5px/1.4 var(--mono);
+    background: rgba(23, 24, 26, 0.055);
+    padding: 1px 4px;
+  }
+  .redflags, .action-list { list-style: none; margin: 18px 0 20px; padding: 0; }
+  .redflags li, .action-list li {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px;
+    padding: 16px 0; border-top: 1px solid var(--line);
+  }
+  .redflags li:last-child, .action-list li:last-child { border-bottom: 1px solid var(--line); }
+  .redflags .idx, .action-list .idx {
+    padding-top: 3px;
+    font: 600 11px/1.4 var(--mono); color: var(--clay);
+  }
+  .redflags strong, .action-list strong { display: block; margin-bottom: 3px; font-size: 15px; }
+  .redflags p, .action-list p { margin: 0; font: 14px/1.55 var(--sans); color: var(--ink-2); }
+  .callout {
+    margin: 20px 0; padding: 16px 18px;
+    border: 1px solid var(--line); background: var(--panel);
+    font: 14px/1.55 var(--sans); color: var(--ink-2);
+  }
+  .callout strong { display: block; margin-bottom: 4px; }
+  .emergency {
+    margin: 22px 0;
+    border: 1px solid var(--ink); background: var(--ink); color: #F4EFE4;
+    padding: 20px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    gap: 18px 28px; align-items: center;
+  }
+  .emergency .k {
+    font: 9px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.14em;
+    color: #CFC5B4; margin-bottom: 7px;
+  }
+  .emergency p { margin: 0; font: 14px/1.5 var(--sans); color: #E7E0D2; max-width: 62ch; }
+  .emergency .tel { text-align: right; }
+  .emergency .tel strong {
+    display: block; font: 600 34px/1 var(--mono); color: #FFFFFF;
+    letter-spacing: -0.02em;
+  }
+  .emergency .tel span { font: 10.5px/1.4 var(--sans); color: #CFC5B4; }
+  .stages { border-top: 1px solid var(--line); margin-top: 18px; }
+  .stage {
+    display: grid; grid-template-columns: 74px minmax(0, 1fr);
+    gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--line);
+  }
+  .stage .num { font: 600 11px/1.4 var(--mono); color: var(--clay); padding-top: 4px; }
+  .stage h4 { margin: 0 0 6px; font: 600 19px/1.25 var(--serif); }
+  .stage p { margin: 0 0 8px; font: 13.5px/1.5 var(--sans); color: var(--ink-2); }
+  .stage ul { margin: 0; padding-left: 16px; font: 12.5px/1.5 var(--sans); color: var(--ink-2); }
+  .stage li { margin: 2px 0; }
+  .stage .build-note {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--line);
+    font: 10.5px/1.45 var(--mono); color: var(--muted);
+  }
+  .status-table {
+    width: 100%; margin: 20px 0 8px;
+    border-collapse: collapse; font: 12.5px/1.45 var(--sans);
+  }
+  .status-table th, .status-table td {
+    text-align: left; vertical-align: top;
+    padding: 10px 12px; border-top: 1px solid var(--line);
+  }
+  .status-table thead th {
+    border-top: 0; border-bottom: 1px solid var(--line-2);
+    font: 9px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .status-table td:first-child { font-weight: 600; white-space: nowrap; }
+  .status-table .now { color: var(--green); }
+  .status-table .next { color: var(--muted); }
+  .diagram {
+    margin: 22px 0 18px;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    border: 1px solid var(--line); background: var(--panel);
+  }
+  .diagram-node { padding: 14px 13px; border-right: 1px solid var(--line); min-width: 0; }
+  .diagram-node:last-child { border-right: 0; }
+  .diagram-node .n {
+    font: 9px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted); margin-bottom: 7px;
+  }
+  .diagram-node .t { font: 600 13px/1.3 var(--sans); }
+  .diagram-node .d { font: 11px/1.45 var(--sans); color: var(--muted); margin-top: 4px; }
+  .diagram-note { margin: 0 0 22px; font: 11.5px/1.5 var(--sans); color: var(--muted); }
+  .metrics-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px; background: var(--line);
+    border: 1px solid var(--line); margin: 0 0 14px;
+  }
+  .metrics-grid div { background: var(--panel); padding: 12px 14px; }
+  .metrics-grid .k {
+    display: block; font: 8.5px/1.3 var(--mono);
+    text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+  }
+  .metrics-grid .v {
+    display: block; margin-top: 5px;
+    font: 600 17px/1.2 var(--mono);
+  }
+  .metrics-grid .n { font: 10px/1.4 var(--sans); color: var(--muted); }
+  .model-card {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 34px; margin: 18px 0 8px;
+  }
+  .model-card > div { padding: 11px 0; border-top: 1px solid var(--line); }
+  .model-card .k {
+    font: 9px/1.3 var(--mono); text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--muted);
+  }
+  .model-card .v { font: 13px/1.45 var(--sans); color: var(--ink-2); margin-top: 3px; }
+  .limits { margin: 14px 0 0; padding-left: 18px; font: 13.5px/1.55 var(--sans); color: var(--ink-2); }
+  .limits li { margin: 6px 0; }
+
+  /* run locally */
+  .run {
+    background: var(--ink); color: #F4EFE4;
+    border-bottom: 0; padding: 58px 0;
+  }
+  .run .eyebrow { color: #D9A38F; }
+  .run h2 {
+    margin: 0 0 12px;
+    font: 600 clamp(30px, 4vw, 46px)/1.08 var(--serif);
+    letter-spacing: -0.02em;
+  }
+  .run p { margin: 0 0 14px; font: 14.5px/1.6 var(--sans); color: #DCD4C5; max-width: 68ch; }
+  .run-grid {
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 36px; align-items: start;
+  }
+  .code {
+    margin: 14px 0 0;
+    padding: 16px;
+    background: #101114;
+    border: 1px solid #34373D;
+    color: #E7E0D2;
+    font: 11.5px/1.6 var(--mono);
+    overflow: auto;
+  }
+  .run .fine { color: #B9B0A0; }
+  .run-side h3 {
+    margin: 0 0 8px;
+    font: 600 18px/1.3 var(--sans);
+  }
+  .run-side .code { font-size: 11px; }
+
+  footer {
+    padding: 28px 0 40px;
+    font: 11px/1.6 var(--sans); color: var(--muted);
+  }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  footer a { text-decoration: none; border-bottom: 1px solid var(--line-2); }
+  footer a:hover { border-bottom-color: var(--focus); }
+
+  /* responsive */
+  @media (max-width: 1000px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+    .hero h1 { max-width: 18ch; }
+    .result-grid { grid-template-columns: 1fr; }
+    .run-grid { grid-template-columns: 1fr; }
+    .diagram { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .diagram-node:nth-child(2) { border-right: 0; }
+    .diagram-node:nth-child(1), .diagram-node:nth-child(2) { border-bottom: 1px solid var(--line); }
+    .diagram-node:nth-child(3) { border-right: 1px solid var(--line); }
+    .section-head { grid-template-columns: 1fr; gap: 14px; align-items: start; }
+  }
+  @media (max-width: 760px) {
+    .head-inner { flex-wrap: wrap; padding: 12px 0; }
+    .head-right { margin-left: 0; width: 100%; justify-content: space-between; }
+    .nav { margin-left: 0; border-left: 0; padding-left: 0; width: 100%; justify-content: flex-start; }
+    .hero { padding: 44px 0 38px; }
+    .hero h1 { font-size: clamp(34px, 9vw, 48px); }
+    .stage { grid-template-columns: 1fr; gap: 8px; }
+    .stage .num { padding-top: 0; }
+    .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .model-card { grid-template-columns: 1fr; }
+    .emergency { grid-template-columns: 1fr; }
+    .emergency .tel { text-align: left; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 16px; }
+    .playbook .narrow { padding: 0 18px; }
+    .hero-card { padding: 18px; }
+    .hero-amount { font-size: 28px; }
+    .result-card { padding: 18px; }
+    .metrics-grid { grid-template-columns: 1fr; }
+    .status-table { display: block; overflow: auto; }
+    .redflags li, .action-list li { grid-template-columns: 26px minmax(0, 1fr); gap: 9px; }
+    .code { font-size: 10.5px; padding: 13px; }
+    footer .wrap { display: block; }
+    footer p { margin: 6px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="#top" aria-label="Fraud Operations home">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span class="brand-type">
+        <span class="brand-name">Fraud Operations</span>
+        <span class="brand-sub">UPI · card · real-time scoring</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#results">Results</a>
+      <a href="#playbook">Playbook</a>
+      <a href="#run">Run locally</a>
+    </nav>
+    <div class="head-right">
+      <span class="pill"><strong>Static</strong> showcase</span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Fraud operations · India</p>
+        <h1>Fraud usually announces itself before the money leaves.</h1>
+        <p class="lede">
+          A public showcase of a real-time UPI/card scoring engine: held-out results,
+          SHAP reason codes, and a practical India playbook for spotting fraud and acting
+          in the first hour.
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href="#results">See held-out results</a>
+          <a class="btn secondary" href="#playbook">Read the playbook</a>
+        </div>
+        <p class="hero-note">
+          Static public site · synthetic demo data · the live scoring API runs locally
+          or in a container (see below).
+        </p>
+      </div>
+
+      <aside class="hero-card" aria-label="Example fraud decision">
+        <div class="card-top">
+          <span class="tag">Example · account takeover</span>
+          <span class="badge alert">Alert</span>
+        </div>
+        <div class="hero-amount">₹488.02</div>
+        <div class="card-meta">CARD · 14 Mar 2026 · 02:04 UTC · new device, night, unusual location</div>
+        <div class="risk-row"><span>Risk score</span><b>0.9901</b></div>
+        <div class="meter" aria-hidden="true"><span></span><i></i></div>
+        <div class="scale"><span>0</span><span>threshold 0.9897</span><span>1</span></div>
+        <div class="reason-list">
+          <div class="reason">
+            <div class="top"><span class="rt">Very new device</span><span class="rc">0.824</span></div>
+            <p>Device age 0.0 hours (first seen by this customer)</p>
+          </div>
+          <div class="reason">
+            <div class="top"><span class="rt">Time of day</span><span class="rc">0.740</span></div>
+            <p>02:00, night-time; this customer’s typical hour is 14:00</p>
+          </div>
+          <div class="reason">
+            <div class="top"><span class="rt">Unusual location vs. home</span><span class="rc">0.349</span></div>
+            <p>12,246 km from the customer’s usual location (typical: 5.8 km)</p>
+          </div>
+        </div>
+        <p class="fine">
+          Calibrated probability 0.3333 sits on an isotonic plateau; the decision uses the
+          continuous risk score against the cost-optimal threshold.
+        </p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section" id="results">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Held-out test split</p>
+          <h2>Three curated transactions</h2>
+        </div>
+        <p class="section-dek">
+          Scored by the deployed CatBoost model with its warmup prefix. The fraud sample
+          alerts; the two legitimate samples clear. Ground truth is shown for this showcase.
+        </p>
+      </div>
+
+      <div class="result-grid">
+        <article class="result-card fraud">
+          <div class="result-head">
+            <span class="result-id">TXN00063377</span>
+            <span class="badge alert">Alert</span>
+          </div>
+          <div class="result-amount">₹488.02</div>
+          <div class="result-meta">CARD · 14 Mar 2026 · 02:04 UTC<br>Account takeover · new device</div>
+          <div class="result-risk">
+            <span class="k">Risk / threshold</span>
+            <span class="v">0.9901 / 0.9897</span>
+          </div>
+          <div class="meter" aria-hidden="true"><span style="width:99.01%"></span><i style="left:98.97%"></i></div>
+          <div class="scale"><span>0</span><span>threshold</span><span>1</span></div>
+          <div class="result-reasons">
+            <div class="mini-reason">
+              <div class="top"><span class="t">Very new device</span><span class="c">0.824</span></div>
+              <p>Device age 0.0 hours (first seen by this customer)</p>
+            </div>
+            <div class="mini-reason">
+              <div class="top"><span class="t">Time of day</span><span class="c">0.740</span></div>
+              <p>02:00, night-time; typical hour 14:00</p>
+            </div>
+            <div class="mini-reason">
+              <div class="top"><span class="t">Unusual location vs. home</span><span class="c">0.349</span></div>
+              <p>12,246 km from usual location (typical 5.8 km)</p>
+            </div>
+          </div>
+          <p class="fine">Calibrated probability 0.3333 (plateau); decision uses risk.</p>
+        </article>
+
+        <article class="result-card clear">
+          <div class="result-head">
+            <span class="result-id">TXN00063236</span>
+            <span class="badge clear">Clear</span>
+          </div>
+          <div class="result-amount">₹775.71</div>
+          <div class="result-meta">CARD · 13 Mar 2026 · 20:39 UTC<br>Legitimate card payment</div>
+          <div class="result-risk">
+            <span class="k">Risk / threshold</span>
+            <span class="v">0.8115 / 0.9897</span>
+          </div>
+          <div class="meter" aria-hidden="true"><span style="width:81.15%"></span><i style="left:98.97%"></i></div>
+          <div class="scale"><span>0</span><span>threshold</span><span>1</span></div>
+          <div class="result-reasons">
+            <div class="mini-reason">
+              <div class="top"><span class="t">No alert reasons emitted</span></div>
+              <p>The engine explains alerts; this clear is below the risk threshold.</p>
+            </div>
+          </div>
+          <p class="fine">Below the cost-optimal threshold. Ground truth: legitimate.</p>
+        </article>
+
+        <article class="result-card clear">
+          <div class="result-head">
+            <span class="result-id">TXN00063240</span>
+            <span class="badge clear">Clear</span>
+          </div>
+          <div class="result-amount">₹2,352.95</div>
+          <div class="result-meta">UPI · 13 Mar 2026 · 20:43 UTC<br>Legitimate UPI payment</div>
+          <div class="result-risk">
+            <span class="k">Risk / threshold</span>
+            <span class="v">0.6948 / 0.9897</span>
+          </div>
+          <div class="meter" aria-hidden="true"><span style="width:69.48%"></span><i style="left:98.97%"></i></div>
+          <div class="scale"><span>0</span><span>threshold</span><span>1</span></div>
+          <div class="result-reasons">
+            <div class="mini-reason">
+              <div class="top"><span class="t">No alert reasons emitted</span></div>
+              <p>The engine explains alerts; this clear is below the risk threshold.</p>
+            </div>
+          </div>
+          <p class="fine">Below the cost-optimal threshold. Ground truth: legitimate.</p>
+        </article>
+      </div>
+
+      <p class="fine" style="margin-top:16px;">
+        Results are precomputed from the model in this repository. The static page cannot call the
+        FastAPI service; run it locally or in a container to score new transactions.
+      </p>
+    </div>
+  </section>
+
+  <section class="section playbook" id="playbook">
+    <div class="narrow">
+      <header class="pb-head">
+        <p class="eyebrow">Playbook · India</p>
+        <h2>Spot it. Act. Contain it.</h2>
+        <p>
+          A practical guide for customers and operations teams: how fraud announces itself on a
+          statement, what to do in the first hour, and how a real-time scoring layer fits around
+          the transaction — from prevention to scam interception to post-transaction containment.
+        </p>
+        <nav class="toc" aria-label="On this page">
+          <a href="#redflags">1. Spot it</a>
+          <a href="#what-to-do">2. What to do</a>
+          <a href="#how-engine-acts">3. How the engine acts</a>
+          <a href="#architecture">4. Architecture</a>
+          <a href="#model-card">5. Model card</a>
+        </nav>
+      </header>
+
+      <section id="redflags">
+        <h3><span class="num">01</span>Spot it on your own statement</h3>
+        <p>
+          Fraud rarely arrives with a label. It shows up as a pattern: an amount that does not fit,
+          a merchant you do not recognise, or a timing that follows a call or a message. Check these
+          four areas before assuming a charge is legitimate.
+        </p>
+        <ol class="redflags">
+          <li>
+            <span class="idx" aria-hidden="true">01</span>
+            <div>
+              <strong>Amount &amp; velocity anomalies</strong>
+              <p>
+                Sudden high-value transfers, unexpected international payments, rapid back-to-back
+                debits, or quick small test charges. A ₹45,000 payment at 3:00 AM is not unusual by
+                itself — it is unusual if your normal activity is ₹2,000 at midday.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">02</span>
+            <div>
+              <strong>Merchant &amp; billing mismatches</strong>
+              <p>
+                Unfamiliar UPI handles or collect requests, slightly misspelled merchant names, or
+                duplicate deductions for the same order. Compare the amount, currency, and payee
+                handle with the receipt or order confirmation.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">03</span>
+            <div>
+              <strong>Timing &amp; context red flags</strong>
+              <p>
+                Transactions at odd hours, charges right after a phishing, smishing, or KYC call, or
+                a failed authorization followed by a successful debit. A failure is not a rejection
+                if the money still moves.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">04</span>
+            <div>
+              <strong>Quick sanity check before a chargeback</strong>
+              <p>
+                Confirm with family members who share the card or account, and check pending
+                auto-debits, subscriptions, or delayed merchant settlements. Some “fraud” is a
+                standing instruction or a settlement that has not posted yet.
+              </p>
+            </div>
+          </li>
+        </ol>
+        <div class="callout">
+          <strong>The useful question is not “is this a fraud pattern?” but “what changed?”</strong>
+          Compare the transaction with that customer’s own history: amount, device, merchant, time,
+          and beneficiary. A baseline makes an ordinary ₹500 coffee look ordinary and a ₹45,000
+          transfer look like the event it is.
+        </div>
+      </section>
+
+      <section id="what-to-do">
+        <h3><span class="num">02</span>If it’s fraud: what to do right away (India)</h3>
+        <p>
+          Act fast, keep a paper trail, and report through more than one channel. The bank dispute
+          protects the money; the cybercrime report helps freeze mule trails and patterns that affect
+          other people.
+        </p>
+        <ol class="action-list">
+          <li>
+            <span class="idx" aria-hidden="true">01</span>
+            <div>
+              <strong>Lock down funds</strong>
+              <p>
+                Block the debit/credit card, disable UPI or net-banking channels if they may be
+                compromised, and revoke suspicious app permissions. If a device is lost or a session
+                is active, use the bank’s control panel to secure the account before chasing the
+                merchant.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">02</span>
+            <div>
+              <strong>Collect proof</strong>
+              <p>
+                Save screenshots or PDFs of the statement, UTR/RRN reference numbers, timestamps,
+                debit SMS alerts, and any scammer chats or call logs. Note the exact amount and time;
+                a clear reference makes the dispute and the cybercrime filing easier.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">03</span>
+            <div>
+              <strong>Notify your bank or payment app</strong>
+              <p>
+                Log a formal unauthorized-transaction dispute with the bank and, if applicable, the
+                UPI/wallet app. Keep the ticket number. Ask for the dispute reference and the
+                expected timeline in writing if possible.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">04</span>
+            <div>
+              <strong>Report cyber fraud</strong>
+              <p>
+                Call <strong>1930</strong> or file on the National Cyber Crime Reporting Portal
+                (<strong>cybercrime.gov.in</strong>) as fast as possible. Early reports help freeze
+                mule accounts and share patterns across banks and platforms.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">05</span>
+            <div>
+              <strong>Report scam calls and messages</strong>
+              <p>
+                Flag fraudulent SMS, WhatsApp, or call numbers through Sanchar Saathi Chakshu within
+                30 days. This feeds the number-reporting ecosystem and helps other people recognize
+                the same approach.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="idx" aria-hidden="true">06</span>
+            <div>
+              <strong>Escalate if unresolved</strong>
+              <p>
+                If the bank does not resolve your complaint satisfactorily within 30 days, escalate
+                to the RBI Ombudsman at <strong>cms.rbi.org.in</strong>. Keep the bank ticket, the
+                dispute reference, and the dates of each attempt.
+              </p>
+            </div>
+          </li>
+        </ol>
+        <div class="emergency">
+          <div>
+            <div class="k">First hour</div>
+            <p>
+              If money has left, secure the account and start the bank dispute first. Use 1930 or
+              cybercrime.gov.in to report the incident; they are not a substitute for the bank’s
+              dispute process, but they help with fraud tracing and pattern detection.
+            </p>
+          </div>
+          <div class="tel">
+            <strong>1930</strong>
+            <span>National Cyber Crime Helpline</span>
+          </div>
+        </div>
+        <p class="fine">
+          These steps are general guidance, not legal advice. Procedures and timelines vary by bank,
+          payment app, and jurisdiction. Keep your own records and follow the institution’s instructions.
+        </p>
+      </section>
+
+      <section id="how-engine-acts">
+        <h3><span class="num">03</span>How a real-time layer acts</h3>
+        <p>
+          Detection is only the first step. A useful system tries to prevent the payment, interrupts
+          the social-engineered one, and contains the damage after it happens. The three jobs have
+          different data needs and different latency budgets.
+        </p>
+        <div class="stages">
+          <article class="stage">
+            <span class="num" aria-hidden="true">01 / PREVENT</span>
+            <div>
+              <h4>Prevent the payment</h4>
+              <p>
+                Compare amount, merchant category, time, device, and location with the customer’s own
+                baseline; approve low-risk traffic silently, challenge medium-risk traffic with an OTP
+                or biometric step, and hard-block high-risk attempts before the money leaves.
+              </p>
+              <ul>
+                <li>Behavioral and contextual scoring against a customer history.</li>
+                <li>Device and session signals: new device, device age, geo distance, implied travel speed.</li>
+                <li>Decision in risk space, then an action: allow, challenge, or block.</li>
+              </ul>
+              <p class="build-note">
+                In this build: scoring + alert. The block/challenge action belongs in the payment path
+                and is not wired here.
+              </p>
+            </div>
+          </article>
+          <article class="stage">
+            <span class="num" aria-hidden="true">02 / INTERCEPT</span>
+            <div>
+              <h4>Intercept scam &amp; social-engineering attempts</h4>
+              <p>
+                Authorized-push fraud often looks like a legitimate payment: the customer is asked to
+                pay a scammer. Signals include an active call with an unknown number, remote-access
+                apps, a newly created recipient, or a recipient who receives funds and immediately
+                forwards them out.
+              </p>
+              <ul>
+                <li>Recipient reputation and mule scoring: new payee, burst credits, fast outbound movement.</li>
+                <li>Call/screen-share and session-context signals where the bank has consent and data.</li>
+                <li>Dynamic warning prompts that interrupt urgency before confirmation.</li>
+              </ul>
+              <p class="build-note">
+                In this build: beneficiary new/amount-ratio features and device/geo context. Call,
+                screen-share, mule-graph, and warning-prompt flows are not implemented.
+              </p>
+            </div>
+          </article>
+          <article class="stage">
+            <span class="num" aria-hidden="true">03 / CONTAIN</span>
+            <div>
+              <h4>Contain &amp; investigate after the transaction</h4>
+              <p>
+                Trace hops across linked accounts, shared devices, and common IPs to find mule rings;
+                rank alerts by financial exposure; generate human-readable reason codes; and assemble
+                evidence for chargebacks and case triage. Then retrain on confirmed labels.
+              </p>
+              <ul>
+                <li>Graph and mule-ring mapping across accounts, devices, and IPs.</li>
+                <li>Alert ranking, SHAP reason codes, and case/evidence packets for analysts.</li>
+                <li>Continuous adaptation on confirmed fraud and new scam patterns.</li>
+              </ul>
+              <p class="build-note">
+                In this build: SHAP reason codes, alerts/predictions JSONL, and Prometheus metrics.
+                Graph rings, auto-evidence packets, and online retraining are not implemented.
+              </p>
+            </div>
+          </article>
+        </div>
+        <table class="status-table">
+          <caption class="fine" style="margin-bottom:8px;text-align:left;">Target capability vs. this repository</caption>
+          <thead>
+            <tr><th scope="col">Layer</th><th scope="col">What it should do</th><th scope="col">Status in this build</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Prevent</td><td>Score behavioral/contextual risk, then allow, challenge, or block in the payment path.</td><td class="now">Scoring + risk threshold + alert. Enforcement is not wired.</td></tr>
+            <tr><td>Intercept</td><td>Use call/screen-share, recipient reputation, and mule signals to interrupt authorized-push scams.</td><td class="next">Beneficiary/device/geo features only; no call, screen-share, or mule graph.</td></tr>
+            <tr><td>Contain</td><td>Map rings, rank cases, generate evidence packets, and retrain on confirmed labels.</td><td class="now">SHAP reason codes, JSONL outputs, metrics; no graph or auto-evidence.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="architecture">
+        <h3><span class="num">04</span>Architecture</h3>
+        <p>
+          The current pipeline is deliberately small enough to run end to end: a synthetic generator,
+          a causal feature engine, a cost-sensitive CatBoost model with isotonic calibration, a Redis
+          Streams consumer for batched replay, and a FastAPI service for single-event scoring.
+        </p>
+        <div class="diagram" role="img" aria-label="Pipeline: events to causal features, CatBoost model, risk threshold, and outputs including SHAP reason codes and metrics">
+          <div class="diagram-node">
+            <div class="n">Events</div>
+            <div class="t">UPI / card transactions</div>
+            <div class="d">JSONL · Redis Streams</div>
+          </div>
+          <div class="diagram-node">
+            <div class="n">Features</div>
+            <div class="t">43 causal features</div>
+            <div class="d">Velocity, amount ratios, device tenure, geo distance / implied speed</div>
+          </div>
+          <div class="diagram-node">
+            <div class="n">Model</div>
+            <div class="t">CatBoost + isotonic</div>
+            <div class="d">Cost-sensitive; optional Isolation Forest at weight 0</div>
+          </div>
+          <div class="diagram-node">
+            <div class="n">Decision</div>
+            <div class="t">Risk threshold</div>
+            <div class="d">0.9897 cost-optimal · calibrated probability shown separately</div>
+          </div>
+          <div class="diagram-node">
+            <div class="n">Outputs</div>
+            <div class="t">Alert + reasons</div>
+            <div class="d">SHAP reason codes · JSONL · Prometheus metrics</div>
+          </div>
+        </div>
+        <p class="diagram-note">
+          TreeSHAP explains material reasons against customer baselines. The stream path commits each
+          event as history; the API scores against a frozen warmup snapshot so repeated on-demand scores
+          are deterministic.
+        </p>
+        <div class="metrics-grid" aria-label="Measured results on the held-out test split">
+          <div><span class="k">Offline PR-AUC</span><span class="v">0.8398</span><span class="n">test split</span></div>
+          <div><span class="k">Recall / precision</span><span class="v">0.730 / 0.945</span><span class="n">at cost-optimal risk threshold</span></div>
+          <div><span class="k">Alerts</span><span class="v">146</span><span class="n">of 15,809 events · 197 frauds</span></div>
+          <div><span class="k">p95 latency</span><span class="v">0.30 ms</span><span class="n">per event, 200-event batch</span></div>
+        </div>
+        <p class="diagram-note">
+          Expected cost on the test split is INR 27,100: 8 false alerts at INR 200 each and 51 missed
+          frauds at INR 500 each. The data is synthetic; the architecture and metrics are a portfolio
+          demonstration, not a production accuracy claim.
+        </p>
+      </section>
+
+      <section id="model-card">
+        <h3><span class="num">05</span>Model card &amp; limits</h3>
+        <div class="model-card">
+          <div><div class="k">Task</div><div class="v">Binary fraud detection on UPI/card transactions; alert at a cost-optimal risk threshold.</div></div>
+          <div><div class="k">Model</div><div class="v">CatBoost cost-sensitive (class_weight balanced), supervised weight 1.0; optional Isolation Forest weight 0.0.</div></div>
+          <div><div class="k">Calibration</div><div class="v">Isotonic regression. Decisions use the continuous risk score; the calibrated probability is a secondary signal because isotonic plateaus exist.</div></div>
+          <div><div class="k">Data</div><div class="v">79,044 synthetic events, 800 frauds (~1%); time-based 60/20/20 train/valid/test split; test = 15,809 events, 197 frauds.</div></div>
+          <div><div class="k">Features</div><div class="v">43 features / 61 columns, all causal: velocity windows, amount ratios, robust z-scores, device tenure, geo distance and implied speed, merchant/beneficiary ratios, MCC/entry-mode risk.</div></div>
+          <div><div class="k">Test metrics</div><div class="v">PR-AUC 0.8398 · ROC-AUC 0.9682 · recall 0.730 · precision 0.945 · FPR 0.0512% · INR 27,100 expected cost.</div></div>
+          <div><div class="k">Threshold</div><div class="v">Risk threshold 0.9897 (cost-optimal); calibrated-probability floor 0.3333; 0.5%-budget threshold 0.9918.</div></div>
+          <div><div class="k">Latency</div><div class="v">p95 0.30 ms per event with 200-event batching in this harness; queue wait p95 0 ms; single-row CatBoost ~0.27 ms p50.</div></div>
+          <div><div class="k">Monitoring</div><div class="v">Prometheus counters/histograms, Grafana dashboard JSON, alert and prediction JSONL, threshold sweep.</div></div>
+          <div><div class="k">Known limits</div><div class="v">Synthetic data; Redis Streams rather than Kafka; single instance, no persistence in the demo; coarse calibration; fixed warmup; minimal API input validation; no online retraining or adversarial/fraud-ring modeling.</div></div>
+        </div>
+        <h4>What would change the answer</h4>
+        <ul class="limits">
+          <li><strong>Label quality and drift.</strong> Confirmed fraud labels, chargeback outcomes, and monitoring for concept drift matter more than another offline metric.</li>
+          <li><strong>Enforcement.</strong> The model outputs a risk score and an alert; a real system must connect that decision to the payment authorization step and define the cost of a challenge.</li>
+          <li><strong>Scam context.</strong> Authorized-push fraud often requires call, screen-share, recipient, and session data that this synthetic dataset does not contain.</li>
+          <li><strong>Graph and feedback loops.</strong> Mule-ring mapping and retraining on confirmed cases need operational labels and a safe feedback process.</li>
+          <li><strong>Production hardening.</strong> Kafka or a durable stream, persistence/AOF/cluster, strict schema validation, load testing, and SLAs before multi-tenant use.</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+  <section class="run" id="run">
+    <div class="wrap">
+      <div class="run-grid">
+        <div>
+          <p class="eyebrow">Live engine</p>
+          <h2>Run the scorer locally</h2>
+          <p>
+            This public page is static and cannot call the FastAPI service. To score new transactions,
+            run the API with the trained model and warmup snapshot:
+          </p>
+<pre class="code">python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+make api
+# open http://127.0.0.1:9101/ui</pre>
+          <p class="fine">
+            Redis is only needed for the stream/demo path, not for the single-event API or this UI.
+            The UI scores against a frozen warmup snapshot and commits each event in the stream path.
+          </p>
+        </div>
+        <div class="run-side">
+          <h3>Or containerize it</h3>
+<pre class="code">docker build -t fraud-ui .
+docker run --rm -p 9101:9101 fraud-ui</pre>
+          <p class="fine">
+            The image includes <code>artifacts/model.joblib</code> and
+            <code>artifacts/warmup.joblib</code>. For a managed deployment, the included
+            <code>render.yaml</code> defines a Docker web service; the app binds to
+            <code>$HOST:$PORT</code>.
+          </p>
+          <p class="fine">
+            Public URL: once GitHub Pages deploys this folder, it is served at
+            <code>https://addix123.github.io/Fraud-Operations-UPI-card-real-time-scoring/</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      Fraud Operations · synthetic demonstration. The India guidance is general consumer
+      information; follow your bank, payment app, and official cybercrime/RBI channels for a
+      specific case.
+    </div>
+    <div>
+      <a href="https://github.com/AddiX123/Fraud-Operations-UPI-card-real-time-scoring">View the repository</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
