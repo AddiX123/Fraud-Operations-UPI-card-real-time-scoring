@@ -156,9 +156,11 @@ contributions.
 
 There are two targets, because GitHub Pages only serves static files.
 
-**Public static showcase (instant).** `site/index.html` is a self-contained page with the playbook and precomputed held-out results. `.github/workflows/deploy-pages.yml` enables Pages and deploys `site/` on pushes to main (or via Actions → Run workflow). Expected URL once deployed:
+**Public static showcase.** `site/index.html` is a self-contained page with the playbook and precomputed held-out results. The workflow publishes `site/` to the `gh-pages` branch on every push to main. Enable Pages once:
 
-`https://addix123.github.io/Fraud-Operations-UPI-card-real-time-scoring/`
+1. Open `https://github.com/AddiX123/Fraud-Operations-UPI-card-real-time-scoring/settings/pages`.
+2. Set Source to **Deploy from a branch**, Branch `gh-pages` / `/ (root)`, then Save.
+3. The site is served at `https://addix123.github.io/Fraud-Operations-UPI-card-real-time-scoring/` (allow a minute after the first deploy).
 
 The static page cannot call the FastAPI service; it shows results precomputed from the committed model. Run the API locally or in a container for live scoring.
 
